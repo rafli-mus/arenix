@@ -1,0 +1,15 @@
+# Aturan analisis statis ARENIX.
+# Menggunakan rekomendasi resmi Flutter (package:flutter_lints).
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+
+linter:
+  rules:
+    avoid_print: true
+    prefer_single_quotes: true
