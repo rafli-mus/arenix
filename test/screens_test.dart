@@ -74,7 +74,7 @@ void main() {
       () => Future.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 2200));
     await tester.pumpAndSettle();
     await tester.runAsync(
       () => Future.delayed(const Duration(milliseconds: 300)),

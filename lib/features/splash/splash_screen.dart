@@ -1,10 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 
-/// Layar pembuka: logo (posisinya sama dengan splash HTML di web/index.html,
-/// jadi peralihannya mulus), lalu nama dan tagline muncul, kemudian masuk ke aplikasi.
+/// Layar pembuka Patungan: empat "koin" warna-warni datang dari keempat sudut
+/// dan bergabung menjadi logo (uang patungan terkumpul), lalu tulisan "patungan"
+/// naik dan titik kuningnya jatuh memantul.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.next});
   final Widget next;
@@ -14,48 +17,40 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
-
-  // logo sedikit "memantul" lalu naik memberi ruang untuk teks
-  late final _pop = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.1).chain(CurveTween(curve: Curves.easeOut)), weight: 35),
-    TweenSequenceItem(tween: Tween(begin: 1.1, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 65),
-  ]).animate(CurvedAnimation(parent: _c, curve: const Interval(0, .45)));
-  late final _lift = Tween<double>(begin: 0, end: -34)
-      .animate(CurvedAnimation(parent: _c, curve: const Interval(.25, .7, curve: Curves.easeOutCubic)));
-  late final _title = CurvedAnimation(parent: _c, curve: const Interval(.42, .82, curve: Curves.easeOut));
-  late final _tag = CurvedAnimation(parent: _c, curve: const Interval(.6, 1, curve: Curves.easeOut));
-  late final _glow = CurvedAnimation(parent: _c, curve: const Interval(0, 1, curve: Curves.easeOut));
-
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+  late final _gather = CurvedAnimation(parent: _c, curve: const Interval(0, .38, curve: Curves.easeInCubic));
+  late final _logo = CurvedAnimation(parent: _c, curve: const Interval(.34, .58, curve: Curves.easeOutBack));
+  late final _flash = CurvedAnimation(parent: _c, curve: const Interval(.34, .62, curve: Curves.easeOut));
+  late final _word = CurvedAnimation(parent: _c, curve: const Interval(.55, .78, curve: Curves.easeOutCubic));
+  late final _dot = CurvedAnimation(parent: _c, curve: const Interval(.72, .94, curve: Curves.bounceOut));
+  late final _tag = CurvedAnimation(parent: _c, curve: const Interval(.85, 1, curve: Curves.easeOut));
   bool _started = false;
+
+  static const _coins = [AppColors.butter, AppColors.coralSoft, Colors.white, AppColors.greenBright];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    // tunggu logo siap dulu supaya tidak "berkedip" saat splash HTML menghilang
     precacheImage(const AssetImage('assets/images/logo_mark.png'), context).whenComplete(() {
       if (!mounted) return;
       _c.forward();
-      Future.delayed(const Duration(milliseconds: 1500), _go);
+      Future.delayed(const Duration(milliseconds: 2100), _go);
     });
   }
 
   void _go() {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 450),
+      transitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (_, _, _) => widget.next,
-      transitionsBuilder: (_, a, _, child) {
-        final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: t,
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(t),
-            child: child,
-          ),
-        );
+      // beranda "membuka" dari tengah seperti lingkaran yang membesar
+      transitionsBuilder: (context, a, _, child) {
+        final t = CurvedAnimation(parent: a, curve: Curves.easeInOutCubic);
+        final size = MediaQuery.sizeOf(context);
+        final r = math.sqrt(size.width * size.width + size.height * size.height) / 2;
+        return ClipPath(clipper: _CircleReveal(t.value * r), child: child);
       },
     ));
   }
@@ -73,88 +68,119 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           backgroundColor: AppColors.green,
           body: AnimatedBuilder(
             animation: _c,
-            builder: (context, _) => Stack(children: [
-              Positioned(
-                top: -90,
-                right: -70,
-                child: _Glow(size: 280 * (.8 + .2 * _glow.value), opacity: .1 * _glow.value),
-              ),
-              Positioned(
-                bottom: -110,
-                left: -90,
-                child: _Glow(size: 320 * (.8 + .2 * _glow.value), opacity: .08 * _glow.value),
-              ),
-              Center(
-                child: Transform.translate(
-                  offset: Offset(0, _lift.value),
-                  child: Transform.scale(
-                    scale: _pop.value,
+            builder: (context, _) {
+              final size = MediaQuery.sizeOf(context);
+              final center = Offset(size.width / 2, size.height / 2 - 40);
+              final corners = [
+                const Offset(-40, -40),
+                Offset(size.width + 40, -40),
+                Offset(-40, size.height + 40),
+                Offset(size.width + 40, size.height + 40),
+              ];
+              return Stack(children: [
+                // koin-koin menuju tengah
+                if (_c.value > 0 && _logo.value < 1)
+                  for (var i = 0; i < 4; i++)
+                    Positioned(
+                      left: Offset.lerp(corners[i], center, _gather.value)!.dx - 14,
+                      top: Offset.lerp(corners[i], center, _gather.value)!.dy - 14,
+                      child: Opacity(
+                        opacity: (1 - _logo.value * 1.6).clamp(0.0, 1.0),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: _coins[i],
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.black.withValues(alpha: .12), width: 2),
+                          ),
+                        ),
+                      ),
+                    ),
+                // kilatan saat koin bertemu
+                Positioned(
+                  left: center.dx - 90,
+                  top: center.dy - 90,
+                  child: Opacity(
+                    opacity: (math.sin(_flash.value * math.pi) * .35).clamp(0.0, 1.0),
                     child: Container(
-                      width: 96,
-                      height: 96,
+                      width: 180,
+                      height: 180,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.butter),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: center.dx - 46,
+                  top: center.dy - 46,
+                  child: Transform.scale(
+                    scale: _logo.value,
+                    child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 10))],
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 20, offset: const Offset(0, 8))],
                       ),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.asset('assets/images/logo_mark.png', width: 96, height: 96)),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Image.asset('assets/images/logo_mark.png', width: 92, height: 92),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Center(
-                child: Transform.translate(
-                  offset: Offset(0, 62 + 12 * (1 - _title.value)),
-                  child: Opacity(
-                    opacity: _title.value,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: 'patungan'),
-                          TextSpan(text: '.', style: TextStyle(color: AppColors.butter, fontSize: 40, height: .8)),
-                        ]),
-                        style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1.2, height: 1),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: center.dy + 66,
+                  child: Column(children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      // tulisan naik dari balik garis
+                      ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: 1,
+                          child: Transform.translate(
+                            offset: Offset(0, 40 * (1 - _word.value)),
+                            child: const Text('patungan',
+                                style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1.2, height: 1.15)),
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Opacity(
-                        opacity: _tag.value,
-                        child: Text('Bagi tagihan, tanpa ribet.',
-                            style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 14, fontWeight: FontWeight.w500)),
+                      Transform.translate(
+                        offset: Offset(0, -90 * (1 - _dot.value)),
+                        child: Opacity(
+                          opacity: _dot.value > 0 ? 1 : 0,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            margin: const EdgeInsets.only(left: 3, bottom: 7),
+                            decoration: const BoxDecoration(color: AppColors.butter, shape: BoxShape.circle),
+                          ),
+                        ),
                       ),
                     ]),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 28),
-                    child: Opacity(
+                    const SizedBox(height: 8),
+                    Opacity(
                       opacity: _tag.value,
-                      child: Text('Patungan trip, kos, dan nongkrong',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white.withValues(alpha: .6), fontSize: 12.5)),
+                      child: Transform.translate(
+                        offset: Offset(0, 6 * (1 - _tag.value)),
+                        child: Text('Bagi tagihan, tanpa ribet.',
+                            style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
                     ),
-                  ),
+                  ]),
                 ),
-              ),
-            ]),
+              ]);
+            },
           ),
         ),
       );
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.opacity});
-  final double size;
-  final double opacity;
-
+class _CircleReveal extends CustomClipper<Path> {
+  _CircleReveal(this.r);
+  final double r;
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: opacity)),
-      );
+  Path getClip(Size size) => Path()..addOval(Rect.fromCircle(center: size.center(Offset.zero), radius: r));
+  @override
+  bool shouldReclip(_CircleReveal old) => old.r != r;
 }
