@@ -69,6 +69,13 @@ void main() {
         child: const PatunganApp(),
       ),
     );
+    // layar pembuka: logo dimuat dulu (butuh waktu nyata), lalu animasi ±1,5 detik
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
     await tester.runAsync(
       () => Future.delayed(const Duration(milliseconds: 300)),
     );

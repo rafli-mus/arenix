@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme.dart';
 import 'features/home/home_screen.dart';
+import 'features/splash/splash_screen.dart';
 import 'providers.dart';
 
 class PatunganApp extends ConsumerWidget {
@@ -34,7 +35,7 @@ class PatunganApp extends ConsumerWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const HomeScreen(),
+      home: const SplashScreen(next: HomeScreen()),
     );
   }
 }
